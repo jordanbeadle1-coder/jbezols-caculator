@@ -21,6 +21,7 @@ const S = {
   thumbs: {},
   user: store.get('user', { name: 'Jbezoi', id: 995393859 }),
   inv: [],            // [{id, uaid}]
+  holds: new Set(),   // uaids on trade hold
   invPrivate: false,
   tab: 'inv',
   livePage: 1,
@@ -91,6 +92,8 @@ async function loadInventory() {
       for (const u of (uaids || [])) inv.push({ id: Number(aid), uaid: String(u) });
     }
     S.inv = inv;
+    S.holds = new Set((d.holds || []).map(String));
+    S.give = S.give.filter((u) => !S.holds.has(u));
     S.invPrivate = !!d.playerPrivacyEnabled;
     renderInv(); renderCalc(); renderRec();
   } catch (err) {
@@ -180,23 +183,23 @@ function search(q, limit) {
 }
 
 /* ---------------- inventory tab ---------------- */
-function invItems() { return S.inv.map((x) => ({ ...x, it: S.items[x.id] })).filter((x) => x.it); }
+function invItems() { return S.inv.map((x) => ({ ...x, it: S.items[x.id], hold: S.holds.has(x.uaid) })).filter((x) => x.it); }
 function renderInv() {
   $('userName').value = $('userName').value || S.user.name;
   const rows = invItems();
   const sort = $('invSort').value;
   rows.sort((a, b) => sort === 'rap' ? b.it.rap - a.it.rap : sort === 'demand' ? b.it.demand - a.it.demand : sort === 'name' ? a.it.name.localeCompare(b.it.name) : worth(b.it) - worth(a.it));
   const tv = rows.reduce((s, r) => s + r.it.value, 0), tr = rows.reduce((s, r) => s + r.it.rap, 0), tw = rows.reduce((s, r) => s + worth(r.it), 0);
-  const valued = rows.filter((r) => r.it.value > 0).length;
+  const valued = rows.filter((r) => r.it.value > 0).length, held = rows.filter((r) => r.hold).length;
   $('invSub').textContent = S.invPrivate ? `${S.user.name}'s inventory is private on Roblox.` : `${S.user.name} · ${rows.length} limited${rows.length === 1 ? '' : 's'} · live from Rolimons`;
   $('invStats').innerHTML = [
-    ['Trade worth', fmt(tw), 'hot'], ['Total value', fmt(tv)], ['Total RAP', fmt(tr)], ['Valued items', `${valued} / ${rows.length}`],
+    ['Trade worth', fmt(tw), 'hot'], ['Total value', fmt(tv)], ['Total RAP', fmt(tr)], ['Valued items', `${valued} / ${rows.length}`], ['On hold', held ? `${held} / ${rows.length}` : 'None', held ? 'holdstat' : ''],
   ].map(([k, v, c]) => `<div class="stat ${c || ''}"><small>${k}</small><b>${v}</b></div>`).join('');
-  $('invGrid').innerHTML = rows.length ? rows.map((r) => card(r.it)).join('') : `<div class="empty">${S.list.length ? 'No limiteds found for this user.' : 'Loading live data…'}</div>`;
+  $('invGrid').innerHTML = rows.length ? rows.map((r) => card(r.it, r.hold)).join('') : `<div class="empty">${S.list.length ? 'No limiteds found for this user.' : 'Loading live data…'}</div>`;
 }
-function card(it) {
-  return `<div class="card" data-open="${it.id}">
-    <div class="pic">${img(it.id)}</div>
+function card(it, hold) {
+  return `<div class="card ${hold ? 'held' : ''}" data-open="${it.id}">
+    <div class="pic">${hold ? '<span class="holdbadge">🔒 On hold</span>' : ''}${img(it.id)}</div>
     <div class="nm">${esc(it.name)}</div>
     <div class="kv"><span>Value</span><b>${it.value ? fmt(it.value) : '—'}</b><span>RAP</span><b>${fmt(it.rap)}</b><span>Trend</span><b>${esc(TREND[it.trend] || '—')}</b><span>Change</span><b>${change(it.id)}</b></div>
     ${tags(it)}
@@ -235,7 +238,7 @@ function renderLive() {
 function renderCalc() {
   const inv = invItems().sort((a, b) => worth(b.it) - worth(a.it));
   const giveSet = new Set(S.give);
-  $('giveInv').innerHTML = inv.length ? inv.map((r) => `<div class="mini ${giveSet.has(r.uaid) ? 'sel' : ''}" data-uaid="${esc(r.uaid)}">${img(r.id)}<b>${esc(r.it.name)}</b><span class="mute">${fmt(worth(r.it))}</span></div>`).join('') : '<div class="empty">Load your inventory on the Inventory tab.</div>';
+  $('giveInv').innerHTML = inv.length ? inv.map((r) => `<div class="mini ${giveSet.has(r.uaid) ? 'sel' : ''} ${r.hold ? 'held' : ''}" data-uaid="${esc(r.uaid)}" ${r.hold ? 'data-hold="1" title="On trade hold, can\'t be traded yet"' : ''}>${img(r.id)}<b>${esc(r.it.name)}</b><span class="mute">${r.hold ? '🔒 On hold' : fmt(worth(r.it))}</span></div>`).join('') : '<div class="empty">Load your inventory on the Inventory tab.</div>';
   const giveItems = S.give.map((u) => inv.find((r) => r.uaid === u)).filter(Boolean);
   $('givePicked').innerHTML = giveItems.map((r) => pk(r.it, 'give', r.uaid)).join('');
   $('getPicked').innerHTML = S.get.map((id, i) => pk(S.items[id], 'get', i)).join('');
@@ -297,7 +300,7 @@ let recCache = [];
 function renderRec() {
   if (S.tab !== 'rec') return;
   const max = Number($('recMax').value), amazing = $('recAmazing').checked, keep = $('recKeep').checked, deals = $('recDeals').checked;
-  let pool = invItems();
+  let pool = invItems().filter((r) => !r.hold);   // items on hold can't be traded
   if (keep) pool = pool.filter((r) => !r.it.value);         // offer only no-value items
   pool = pool.sort((a, b) => worth(b.it) - worth(a.it)).slice(0, 18);
   const total = pool.reduce((s, r) => s + worth(r.it), 0);
@@ -420,7 +423,7 @@ document.addEventListener('click', (e) => {
   const t = e.target;
   const url = t.closest('[data-url]'); if (url) { window.jc.open(url.dataset.url); return; }
   const mini = t.closest('.mini[data-uaid]');
-  if (mini) { const u = mini.dataset.uaid; S.give = S.give.includes(u) ? S.give.filter((x) => x !== u) : [...S.give, u]; renderCalc(); return; }
+  if (mini) { if (mini.dataset.hold) return; const u = mini.dataset.uaid; S.give = S.give.includes(u) ? S.give.filter((x) => x !== u) : [...S.give, u]; renderCalc(); return; }
   const rc = t.closest('[data-reccalc]');
   if (rc) { const r = recCache[Number(rc.dataset.reccalc)]; if (r) { S.give = r.uaids.slice(); S.get = [r.t.id]; $('giveRobux').value = ''; $('getRobux').value = ''; setTab('calc'); } return; }
   const add = t.closest('[data-add]');

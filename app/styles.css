@@ -71,6 +71,14 @@ main{overflow:auto;padding:24px 28px 40px}
 @keyframes fu{0%{background:rgba(34,197,94,.35)}100%{background:transparent}}
 @keyframes fd{0%{background:rgba(255,59,59,.35)}100%{background:transparent}}
 
+/* trade holds */
+.card .pic{position:relative}
+.holdbadge{position:absolute;top:8px;left:8px;z-index:1;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:#5c3b00;color:#ffe1a3;letter-spacing:.02em}
+.card.held{border-color:#5c3b00}
+.card.held .pic img{opacity:.55}
+.mini.held{opacity:.5;cursor:not-allowed;border-style:dashed}
+.stat.holdstat{border-color:#5c3b00;background:linear-gradient(135deg,#2d1d02,#141418)}
+
 /* live table */
 .table{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .thead,.trow{display:grid;grid-template-columns:52px minmax(0,2.4fr) 1fr 1fr 1fr 1fr 1fr;gap:10px;align-items:center;padding:8px 14px}
