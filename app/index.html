@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Jbezols Caculator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<aside id="side">
+  <div class="brand">
+    <img src="logo.svg" alt="">
+    <div><b>JBEZOLS</b><span>CACULATOR</span></div>
+  </div>
+  <nav>
+    <button data-tab="inv" class="on"><i>▣</i>Inventory</button>
+    <button data-tab="live"><i>◉</i>Live</button>
+    <button data-tab="calc"><i>⇄</i>Trade calculator</button>
+    <button data-tab="rec"><i>★</i>Recommended</button>
+    <button data-tab="ads"><i>⌕</i>Find me trades</button>
+  </nav>
+  <div class="status">
+    <div><span class="dot" id="dot"></span><span id="statusText">Connecting…</span></div>
+    <button id="refresh" title="Refresh now">Refresh</button>
+  </div>
+</aside>
+
+<main>
+  <div id="err" class="err" hidden></div>
+
+  <!-- INVENTORY -->
+  <section id="tab-inv" class="tab on">
+    <header class="top">
+      <div>
+        <h1>My inventory</h1>
+        <p class="mute" id="invSub">Live values for every limited you own.</p>
+      </div>
+      <form id="userForm" class="row">
+        <input id="userName" placeholder="Roblox username" autocomplete="off" spellcheck="false">
+        <button class="red" type="submit">Load</button>
+      </form>
+    </header>
+    <div class="stats" id="invStats"></div>
+    <div class="row tools">
+      <select id="invSort">
+        <option value="worth">Sort: value</option>
+        <option value="rap">Sort: RAP</option>
+        <option value="demand">Sort: demand</option>
+        <option value="name">Sort: name</option>
+      </select>
+    </div>
+    <div class="grid" id="invGrid"></div>
+  </section>
+
+  <!-- LIVE -->
+  <section id="tab-live" class="tab">
+    <header class="top">
+      <div>
+        <h1>Live</h1>
+        <p class="mute" id="liveSub">Every limited, updated every minute.</p>
+      </div>
+    </header>
+    <div class="row tools">
+      <input id="liveSearch" placeholder="Search items or acronyms" autocomplete="off" spellcheck="false">
+      <select id="liveSort">
+        <option value="value">Highest value</option>
+        <option value="rap">Highest RAP</option>
+        <option value="demand">Best demand</option>
+        <option value="change">Biggest RAP change</option>
+        <option value="name">Name A–Z</option>
+      </select>
+      <label class="chip"><input type="checkbox" id="fValued"> Valued only</label>
+      <label class="chip"><input type="checkbox" id="fDemand"> High+ demand</label>
+      <label class="chip"><input type="checkbox" id="fProj"> Hide projected</label>
+    </div>
+    <div class="table">
+      <div class="thead"><span></span><span>Item</span><span>Value</span><span>RAP</span><span>Demand</span><span>Trend</span><span>Change</span></div>
+      <div id="liveRows"></div>
+    </div>
+    <button id="liveMore" class="ghost more">Show more</button>
+  </section>
+
+  <!-- CALCULATOR -->
+  <section id="tab-calc" class="tab">
+    <header class="top">
+      <div>
+        <h1>Trade calculator</h1>
+        <p class="mute">Tap your items on the left. Search their items on the right.</p>
+      </div>
+      <button id="calcClear" class="ghost">Clear trade</button>
+    </header>
+
+    <div class="verdict" id="verdict">
+      <div class="vtext"><b id="vTitle">Build a trade</b><span id="vSub">Pick items on both sides</span></div>
+      <div class="gauge">
+        <div class="zones"><span>LOSS</span><span>FAIR</span><span>WIN</span></div>
+        <div class="track"><div class="needle" id="needle"></div></div>
+        <div class="ticks"><span>-30%</span><span>0</span><span>+30%</span></div>
+      </div>
+      <div class="totals">
+        <div><small>You give</small><b id="tGive">0</b><span id="rGive" class="mute">RAP 0</span></div>
+        <div><small>You get</small><b id="tGet">0</b><span id="rGet" class="mute">RAP 0</span></div>
+      </div>
+      <ul id="warns" class="warns"></ul>
+    </div>
+
+    <div class="sides">
+      <div class="panel">
+        <h2>You give <span class="mute" id="giveCount"></span></h2>
+        <div class="picked" id="givePicked"></div>
+        <label class="robux">Your Robux add <input type="number" id="giveRobux" min="0" step="1" placeholder="0"></label>
+        <h3>Your inventory</h3>
+        <div class="minigrid" id="giveInv"></div>
+      </div>
+      <div class="panel">
+        <h2>You get <span class="mute" id="getCount"></span></h2>
+        <div class="picked" id="getPicked"></div>
+        <label class="robux">Their Robux add <input type="number" id="getRobux" min="0" step="1" placeholder="0"></label>
+        <h3>Search their items</h3>
+        <input id="getSearch" placeholder="Search any limited" autocomplete="off" spellcheck="false">
+        <div class="results" id="getResults"></div>
+      </div>
+    </div>
+    <div class="row settings">
+      <label>No-value items count as <b id="nvLabel">85%</b> of RAP
+        <input type="range" id="nvPct" min="60" max="100" step="5" value="85"></label>
+    </div>
+  </section>
+
+  <!-- RECOMMENDED -->
+  <section id="tab-rec" class="tab">
+    <header class="top">
+      <div>
+        <h1>Recommended</h1>
+        <p class="mute" id="recSub">Items worth going for, and exactly what you could offer from your inventory.</p>
+      </div>
+    </header>
+    <div class="row tools">
+      <select id="recMax">
+        <option value="1">Give 1 item</option>
+        <option value="2">Give up to 2 items</option>
+        <option value="3" selected>Give up to 3 items</option>
+        <option value="4">Give up to 4 items</option>
+      </select>
+      <label class="chip"><input type="checkbox" id="recAmazing"> Amazing demand only</label>
+      <label class="chip"><input type="checkbox" id="recKeep" checked> Keep my valued items</label>
+      <label class="chip"><input type="checkbox" id="recDeals"> Deals only (RAP under value)</label>
+    </div>
+    <div class="grid recgrid" id="recGrid"></div>
+  </section>
+
+  <!-- FIND TRADES -->
+  <section id="tab-ads" class="tab">
+    <header class="top">
+      <div>
+        <h1>Find me trades</h1>
+        <p class="mute">Search the item you want. New trade ads show up live as people post them.</p>
+      </div>
+    </header>
+    <div class="row tools">
+      <div class="searchwrap">
+        <input id="adSearch" placeholder="Search the item you want" autocomplete="off" spellcheck="false">
+        <div class="results floating" id="adResults"></div>
+      </div>
+      <label class="chip"><input type="radio" name="adMode" value="offer" checked> People offering it</label>
+      <label class="chip"><input type="radio" name="adMode" value="want"> People who want it</label>
+    </div>
+    <div id="adTarget"></div>
+    <div id="adList" class="adlist"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden><div class="mbox" id="mbox"></div></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>

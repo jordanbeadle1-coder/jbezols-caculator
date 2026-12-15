@@ -1,0 +1,8 @@
+{
+  "name": "jbezols-caculator",
+  "productName": "Jbezols Caculator",
+  "version": "1.1.0",
+  "description": "Live Roblox limiteds inventory, values, trade calculator and trade finder",
+  "main": "main.js",
+  "author": "Jbezoi"
+}
