@@ -77,6 +77,14 @@ async function snapshot() {
     const inv = {};
     for (const [aid, uaids] of Object.entries(p.playerAssets || {})) for (const u of (uaids || [])) inv[String(u)] = Number(aid);
     const S = store(user.id);
+    if (!get('progFix1', false)) {            // undo the back-and-forth from v1.7.0 (fake trades + jumpy points)
+      const cut = Date.parse('2026-12-15T23:00:00Z');
+      S.events = S.events.filter((e) => e.t < cut);
+      const keep = S.snaps.filter((x) => x.t < cut);
+      S.snaps = keep.length ? keep : [];
+      S.inv = null;
+      set('progFix1', true);
+    }
     const now = Date.now();
     let w = 0, v = 0, r = 0, n = 0;
     for (const aid of Object.values(inv)) { const it = items[aid]; if (!it) continue; w += worthOf(it); v += it.value; r += it.rap; n++; }
