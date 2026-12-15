@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld('jc', {
   open: (url) => ipcRenderer.invoke('open', url),
   focus: () => ipcRenderer.send('focus'),
   flash: () => ipcRenderer.send('flash'),
+  prime: (url, data) => ipcRenderer.invoke('prime', { url, data }),
 });

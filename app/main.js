@@ -13,6 +13,7 @@ const ALLOWED = new Set([
   'www.rolimons.com',
   'users.roblox.com',
   'thumbnails.roblox.com',
+  'inventory.roblox.com',
 ]);
 
 // Small cache so we don't hit rate limits
@@ -38,7 +39,7 @@ async function request(url, opts = {}, ttlMs = 0) {
     throw new Error('HTTP ' + res.status);
   }
   const data = await res.json();
-  if (ttlMs) cache.set(key, { t: Date.now(), data });
+  cache.set(key, { t: Date.now(), data });   // fresh reads also refresh the cache
   return data;
 }
 
@@ -49,6 +50,14 @@ ipcMain.handle('api', async (_e, { url, method, body, ttl }) => {
   } catch (err) {
     return { ok: false, error: String(err && err.message || err) };
   }
+});
+
+// the inventory watcher hands over a fresh inventory so every tab sees it at once
+ipcMain.handle('prime', async (_e, { url, data }) => {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:' && ALLOWED.has(u.hostname)) cache.set('GET ' + url + ' ', { t: Date.now(), data });
+  } catch (_) {}
 });
 
 ipcMain.handle('open', async (_e, url) => {
