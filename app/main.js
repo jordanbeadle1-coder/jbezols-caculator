@@ -60,6 +60,16 @@ ipcMain.handle('open', async (_e, url) => {
   } catch (_) {}
 });
 
+// trade-ad alerts: bring the app to the front, or flash it in the taskbar
+ipcMain.on('focus', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
+});
+ipcMain.on('flash', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (w && !w.isFocused()) w.flashFrame(true);
+});
+
 /* ---------------- auto-update ----------------
    On every launch the app checks GitHub for a newer version.json.
    If there is one, it downloads the listed files into this app folder
@@ -143,6 +153,7 @@ async function createWindows() {
     },
   });
   win.setMenuBarVisibility(false);
+  win.on('focus', () => win.flashFrame(false));
   win.loadFile(path.join(__dirname, 'index.html'));
 
   // Links open in the real browser
