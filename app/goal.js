@@ -13,7 +13,7 @@ const set = (k, v) => { try { localStorage.setItem('jc.' + k, JSON.stringify(v))
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString();
 
-const G = { items: {}, list: [], inv: [], holds: new Set(), goal: get('goal', null), useValued: get('goalValued', true), win: get('goalWin', 8), thumbs: {} };
+const G = { items: {}, list: [], inv: [], holds: new Set(), goal: get('goal', null), useValued: get('goalValued', true), win: get('goalWin', 8), thumbs: {}, showAll: false };
 
 /* ---------- page parts ---------- */
 const css = document.createElement('style');
@@ -168,7 +168,7 @@ function plan(goal) {
   let v = holding.reduce((s, h) => s + h.value, 0);
   const rate = 1 + G.win / 100;
   let guard = 0;
-  while (v * (holding.length > 1 ? 1 / 1.05 : 1) < need && guard < 12) {
+  while (v * (holding.length > 1 ? 1 / 1.05 : 1) < need && guard < 150) {
     if (v * rate >= need * 0.97) break;                  // close enough: go for the goal with a small add
     guard++;
     const from = holding;
@@ -181,7 +181,7 @@ function plan(goal) {
     v = got;
   }
   steps.push({ kind: 'final', giveStones: holding, getItem: goal, value: need, short: Math.max(0, need - v) });
-  return { pool, W, need, steps, capped: guard >= 12 && v < need };
+  return { pool, W, need, steps, capped: guard >= 150 && v < need };
 }
 
 /* ---------- render ---------- */
@@ -206,8 +206,18 @@ function render() {
   if (!P.pool.length) { body.innerHTML = html + '<div class="empty">No tradable items. Items on hold or your inventory may be empty.</div>'; return; }
   const wins = P.steps.filter((s) => s.kind === 'win').length;
   const gap = Math.max(0, Math.round(P.need * 1.05 - P.W));
-  html += `<div class="gnote"><b>${P.steps.length} step${P.steps.length > 1 ? 's' : ''}</b>${wins ? ` · ${wins} of them need small wins (+${G.win}% each)` : ''}${gap ? ` · or skip ahead by adding about <b>${fmt(gap)} Robux</b> to your trades` : ''}. Values change, so check each trade in the calculator before sending.${P.capped ? ' This goal is far away, so the plan shows the first 12 wins.' : ''}</div>`;
-  html += '<ol class="steps">' + P.steps.map((s, i) => step(s, i, goal)).join('') + '</ol>';
+  html += `<div class="gnote"><b>${P.steps.length} step${P.steps.length > 1 ? 's' : ''}</b>${wins ? ` · ${wins} of them need small wins (+${G.win}% each)` : ''}${gap ? ` · or skip ahead by adding about <b>${fmt(gap)} Robux</b> to your trades` : ''}. Values change, so check each trade in the calculator before sending.${P.capped ? ' This goal is very far away, so the plan shows the first 150 wins.' : ''}${wins > 25 ? ` <br>Heads up: ${wins} win trades in a row is a long grind. Most traders get there faster by adding Robux, or by picking a closer goal first.` : ''}</div>`;
+  const all = P.steps.map((s, i) => step(s, i, goal));
+  if (all.length > 12 && !G.showAll) {
+    const hidden = all.length - 9;
+    const mid = P.steps.slice(6, all.length - 3).filter((s) => s.kind === 'win');
+    const lo = mid.length ? fmt(mid[0].value) : '', hi = mid.length ? fmt(mid[mid.length - 1].value) : '';
+    html += '<ol class="steps">' + all.slice(0, 6).join('') +
+      `<li class="step"><div class="num">⋯</div><div class="box"><div><div class="kind">${hidden} more steps</div><h3>Keep winning about +${G.win}% each trade${lo ? `, climbing from ~${lo} to ~${hi}` : ''}</h3></div><div class="acts"><button class="ghost" data-gall="1">Show all ${all.length} steps</button></div></div></li>` +
+      all.slice(-3).join('') + '</ol>';
+  } else {
+    html += '<ol class="steps">' + all.join('') + '</ol>' + (all.length > 12 ? '<div class="acts"><button class="ghost" data-gall="0">Show fewer steps</button></div>' : '');
+  }
   body.innerHTML = html;
   G.lastPlan = P;
 }
@@ -249,6 +259,8 @@ document.getElementById('goalSearch').addEventListener('input', (e) => {
   document.getElementById('goalResults').innerHTML = search(e.target.value).map((it) => `<div class="res" data-goal="${it.id}">${img(it.id)}<div><div class="nm">${esc(it.name)}</div><small>${it.value ? 'Value ' + fmt(it.value) : 'No value'} · RAP ${fmt(it.rap)}</small></div></div>`).join('');
 });
 sec.addEventListener('click', (e) => {
+  const ga = e.target.closest('[data-gall]');
+  if (ga) { G.showAll = ga.dataset.gall === '1'; render(); return; }
   const g = e.target.closest('[data-goal]');
   if (g) { G.goal = Number(g.dataset.goal); set('goal', G.goal); document.getElementById('goalSearch').value = ''; document.getElementById('goalResults').innerHTML = ''; render(); return; }
   const c = e.target.closest('[data-gcalc]');
