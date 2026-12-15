@@ -77,13 +77,20 @@ function newer(a, b) { // is a newer than b
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
   return false;
 }
-async function getText(url, ms) {
+const API_BASE = 'https://api.github.com/repos/jordanbeadle1-coder/jbezols-caculator/contents/app/';
+async function fetchText(url, ms, headers) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(url + '?t=' + Date.now(), { signal: ctl.signal, headers: { 'Cache-Control': 'no-cache' } });
+    const r = await fetch(url, { signal: ctl.signal, headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'JbezolsCaculator', ...headers } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.text();
   } finally { clearTimeout(t); }
+}
+// GitHub API first (always the newest file), raw link as backup
+async function getText(url, ms) {
+  const name = url.slice(UPDATE_BASE.length);
+  try { return await fetchText(API_BASE + name + '?ref=main', ms, { Accept: 'application/vnd.github.raw' }); }
+  catch (_) { return await fetchText(url + '?t=' + Date.now(), ms, {}); }
 }
 async function checkForUpdate(say) {
   try {
@@ -104,7 +111,8 @@ async function checkForUpdate(say) {
     say('Updated to v' + remote.version + '!');
     return true;
   } catch (err) {
-    say('Update check skipped');
+    say('Update failed: ' + (err && err.code === 'EPERM' || err && err.code === 'EACCES' ? 'move the app folder out of the zip / Program Files' : String(err && err.message || err)).slice(0, 60));
+    await new Promise((r) => setTimeout(r, 1500));
     return false;
   }
 }
