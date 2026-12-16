@@ -1,4 +1,4 @@
 {
-  "version": "1.7.2",
-  "files": ["main.js", "preload.js", "renderer.js", "index.html", "styles.css", "splash.html", "logo.svg", "package.json", "snow.js", "watch.js", "goal.js", "progress.js", "refresh.js"]
+  "version": "1.8.0",
+  "files": ["main.js", "preload.js", "renderer.js", "index.html", "styles.css", "splash.html", "logo.svg", "package.json", "snow.js", "watch.js", "goal.js", "progress.js", "refresh.js", "discord.js", "discord.json"]
 }

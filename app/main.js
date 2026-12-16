@@ -79,6 +79,67 @@ ipcMain.on('flash', (e) => {
   if (w && !w.isFocused()) w.flashFrame(true);
 });
 
+/* ---------------- Discord status ----------------
+   Talks to the Discord app on this PC (Rich Presence). Needs the
+   Application ID from discord.json. Does nothing if Discord isn't open. */
+const net = require('net');
+const RPC = { id: '', sock: null, ready: false, activity: null, retry: null };
+try { RPC.id = String(JSON.parse(require('fs').readFileSync(path.join(__dirname, 'discord.json'), 'utf8')).clientId || '').trim(); } catch (_) {}
+
+function rpcFrame(op, obj) {
+  const body = Buffer.from(JSON.stringify(obj));
+  const head = Buffer.alloc(8);
+  head.writeInt32LE(op, 0); head.writeInt32LE(body.length, 4);
+  return Buffer.concat([head, body]);
+}
+function rpcPush() {
+  if (!RPC.sock || !RPC.ready) return;
+  RPC.sock.write(rpcFrame(1, { cmd: 'SET_ACTIVITY', args: { pid: process.pid, activity: RPC.activity || undefined }, nonce: String(Date.now()) }));
+}
+function rpcRetry() {
+  clearTimeout(RPC.retry);
+  RPC.retry = setTimeout(() => rpcConnect(0), 20000);   // Discord closed: try again in 20s
+}
+function rpcConnect(i) {
+  if (!/^\d{15,22}$/.test(RPC.id) || RPC.sock) return;
+  if (i > 9) return rpcRetry();
+  const pipe = process.platform === 'win32'
+    ? '\\\\?\\pipe\\discord-ipc-' + i
+    : path.join(process.env.XDG_RUNTIME_DIR || process.env.TMPDIR || '/tmp', 'discord-ipc-' + i);
+  const s = net.createConnection(pipe);
+  let opened = false, buf = Buffer.alloc(0);
+  s.on('connect', () => { opened = true; RPC.sock = s; s.write(rpcFrame(0, { v: 1, client_id: RPC.id })); });
+  s.on('error', () => { if (!opened) { s.destroy(); rpcConnect(i + 1); } });
+  s.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (buf.length >= 8) {
+      const op = buf.readInt32LE(0), len = buf.readInt32LE(4);
+      if (buf.length < 8 + len) break;
+      let msg = {}; try { msg = JSON.parse(buf.slice(8, 8 + len).toString()); } catch (_) {}
+      buf = buf.slice(8 + len);
+      if (msg.evt === 'READY') { RPC.ready = true; rpcPush(); }
+      if (op === 2) s.destroy();                                  // Discord closed the connection
+      if (op === 3) s.write(rpcFrame(4, msg));                    // ping -> pong
+    }
+  });
+  s.on('close', () => { if (opened) { if (RPC.sock === s) { RPC.sock = null; RPC.ready = false; } rpcRetry(); } });
+}
+const clip = (t, n) => String(t || '').slice(0, n);
+ipcMain.on('discord', (_e, a) => {
+  if (a && typeof a === 'object') {
+    const btns = (Array.isArray(a.buttons) ? a.buttons : []).filter((b) => /^https:\/\/(www\.)?(rolimons|roblox)\.com\//.test(String(b && b.url))).slice(0, 2)
+      .map((b) => ({ label: clip(b.label, 32), url: clip(b.url, 512) }));
+    RPC.activity = {
+      details: clip(a.details, 128) || undefined,
+      state: clip(a.state, 128) || undefined,
+      timestamps: a.timestamps && Number(a.timestamps.start) ? { start: Number(a.timestamps.start) } : undefined,
+      assets: { large_image: 'logo', large_text: 'Jbezols Caculator' },
+      buttons: btns.length ? btns : undefined,
+    };
+  } else RPC.activity = null;
+  if (RPC.sock) rpcPush(); else rpcConnect(0);
+});
+
 /* ---------------- auto-update ----------------
    On every launch the app checks GitHub for a newer version.json.
    If there is one, it downloads the listed files into this app folder
